@@ -1,0 +1,32 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: pulseops-server
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/pulseops?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+mybatis:
+  mapper-locations: classpath:/mapper/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+
+pagehelper:
+  helper-dialect: mysql
+  reasonable: false
+
+pulseops:
+  timeout:
+    scan-interval-ms: ${PULSEOPS_TIMEOUT_SCAN_INTERVAL_MS:5000}
+    initial-delay-ms: ${PULSEOPS_TIMEOUT_INITIAL_DELAY_MS:5000}
+  missed:
+    scan-interval-ms: ${PULSEOPS_MISSED_SCAN_INTERVAL_MS:5000}
+    initial-delay-ms: ${PULSEOPS_MISSED_INITIAL_DELAY_MS:5000}
+
+logging:
+  level:
+    com.pulseops: info

@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: pulseops-demo-worker
+  main:
+    web-application-type: none
+
+pulseops:
+  base-url: ${PULSEOPS_BASE_URL:http://localhost:8080}
+  integration-key: ${PULSEOPS_INTEGRATION_KEY:}
+  connect-timeout-millis: ${PULSEOPS_CONNECT_TIMEOUT_MILLIS:1000}
+  read-timeout-millis: ${PULSEOPS_READ_TIMEOUT_MILLIS:2000}
+
+demo:
+  jobs:
+    enabled: ${DEMO_JOBS_ENABLED:false}
+    success:
+      job-code: ${DEMO_SUCCESS_JOB_CODE:success-demo-job}
+      cron: "${DEMO_SUCCESS_CRON:0 * * * * ?}"
+    fail:
+      job-code: ${DEMO_FAIL_JOB_CODE:fail-demo-job}
+      cron: "${DEMO_FAIL_CRON:30 * * * * ?}"
+    timeout:
+      job-code: ${DEMO_TIMEOUT_JOB_CODE:timeout-demo-job}
+      cron: "${DEMO_TIMEOUT_CRON:45 * * * * ?}"
+
+logging:
+  level:
+    com.pulseops.demo: info

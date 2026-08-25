@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pulseops.application.mapper.ApplicationMapper">
+
+    <insert id="insert"
+            parameterType="com.pulseops.application.domain.MonitoredApplication"
+            useGeneratedKeys="true"
+            keyProperty="id">
+        INSERT INTO po_application
+            (name, description, integration_key_hash, key_prefix, status, created_at, updated_at)
+        VALUES
+            (#{name}, #{description}, #{integrationKeyHash}, #{keyPrefix}, #{status}, #{createdAt}, #{updatedAt})
+    </insert>
+
+    <select id="selectById"
+            parameterType="long"
+            resultType="com.pulseops.application.domain.MonitoredApplication">
+        SELECT id,
+               name,
+               description,
+               integration_key_hash,
+               key_prefix,
+               status,
+               created_at,
+               updated_at
+        FROM po_application
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectByIntegrationKeyHash"
+            parameterType="string"
+            resultType="com.pulseops.application.domain.MonitoredApplication">
+        SELECT id,
+               name,
+               description,
+               integration_key_hash,
+               key_prefix,
+               status,
+               created_at,
+               updated_at
+        FROM po_application
+        WHERE integration_key_hash = #{integrationKeyHash}
+    </select>
+</mapper>

@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pulseops.incident.mapper.IncidentMapper">
+
+    <insert id="insertMissingTimeoutIncidents">
+        INSERT IGNORE INTO po_incident
+            (application_id, job_id, job_execution_id, incident_type, status,
+             title, summary, detected_at, created_at, updated_at)
+        SELECT execution.application_id,
+               execution.job_id,
+               execution.id,
+               'TIMEOUT',
+               'OPEN',
+               CONCAT('任务执行超时：', job.name),
+               CONCAT(
+                   '执行ID ', execution.execution_id,
+                   ' 超过最大允许时长 ', job.max_duration_seconds, ' 秒'),
+               execution.finished_at,
+               #{createdAt},
+               #{createdAt}
+        FROM po_job_execution execution
+        INNER JOIN po_monitored_job job ON job.id = execution.job_id
+        LEFT JOIN po_incident incident
+               ON incident.job_execution_id = execution.id
+              AND incident.incident_type = 'TIMEOUT'
+        WHERE execution.status = 'TIMEOUT'
+          AND incident.id IS NULL
+    </insert>
+
+    <insert id="insertMissingMissedIncident">
+        INSERT IGNORE INTO po_incident
+            (application_id, job_id, job_execution_id, incident_type, status,
+             title, summary, detected_at, created_at, updated_at)
+        SELECT execution.application_id,
+               execution.job_id,
+               execution.id,
+               'MISSED',
+               'OPEN',
+               CONCAT('任务漏跑：', job.name),
+               CONCAT(
+                   '任务预期在 ', DATE_FORMAT(execution.scheduled_at, '%Y-%m-%d %H:%i:%s'),
+                   ' 开始，但超过宽限时间仍未收到 start 上报'),
+               execution.finished_at,
+               #{createdAt},
+               #{createdAt}
+        FROM po_job_execution execution
+        INNER JOIN po_monitored_job job ON job.id = execution.job_id
+        LEFT JOIN po_incident incident
+               ON incident.job_execution_id = execution.id
+              AND incident.incident_type = 'MISSED'
+        WHERE execution.job_id = #{jobId}
+          AND execution.scheduled_at = #{scheduledAt}
+          AND execution.status = 'MISSED'
+          AND incident.id IS NULL
+    </insert>
+
+    <insert id="insertMissingFailedIncident">
+        INSERT IGNORE INTO po_incident
+            (application_id, job_id, job_execution_id, incident_type, status,
+             title, summary, detected_at, created_at, updated_at)
+        SELECT execution.application_id,
+               execution.job_id,
+               execution.id,
+               'FAILED',
+               'OPEN',
+               CONCAT('任务执行失败：', job.name),
+               CONCAT(
+                   '执行ID ', execution.execution_id,
+                   ' 上报失败：', execution.failure_message),
+               execution.finished_at,
+               #{createdAt},
+               #{createdAt}
+        FROM po_job_execution execution
+        INNER JOIN po_monitored_job job ON job.id = execution.job_id
+        LEFT JOIN po_incident incident
+               ON incident.job_execution_id = execution.id
+              AND incident.incident_type = 'FAILED'
+        WHERE execution.id = #{jobExecutionId}
+          AND execution.status = 'FAILED'
+          AND incident.id IS NULL
+    </insert>
+
+    <insert id="insertMissingAbnormalIncident">
+        INSERT IGNORE INTO po_incident
+            (application_id, job_id, job_execution_id, incident_type, status,
+             title, summary, detected_at, created_at, updated_at)
+        SELECT execution.application_id,
+               execution.job_id,
+               execution.id,
+               'ABNORMAL',
+               'OPEN',
+               CONCAT('任务业务结果异常：', job.name),
+               CONCAT(
+                   '执行ID ', execution.execution_id, ' 技术执行成功，但',
+                   execution.failure_message),
+               execution.finished_at,
+               #{createdAt},
+               #{createdAt}
+        FROM po_job_execution execution
+        INNER JOIN po_monitored_job job ON job.id = execution.job_id
+        LEFT JOIN po_incident incident
+               ON incident.job_execution_id = execution.id
+              AND incident.incident_type = 'ABNORMAL'
+        WHERE execution.id = #{jobExecutionId}
+          AND execution.status = 'ABNORMAL'
+          AND incident.id IS NULL
+    </insert>
+
+    <select id="selectByApplicationId"
+            resultType="com.pulseops.incident.domain.Incident">
+        SELECT incident.id,
+               incident.application_id,
+               incident.job_id,
+               incident.job_execution_id,
+               execution.execution_id,
+               incident.incident_type,
+               incident.status,
+               incident.title,
+               incident.summary,
+               incident.detected_at,
+               incident.recovery_execution_id,
+               incident.recovered_at,
+               incident.close_note,
+               incident.closed_at,
+               incident.created_at,
+               incident.updated_at
+        FROM po_incident incident
+        INNER JOIN po_job_execution execution
+                ON execution.id = incident.job_execution_id
+        WHERE incident.application_id = #{applicationId}
+        ORDER BY incident.detected_at DESC, incident.id DESC
+    </select>
+
+    <select id="selectByApplicationIdAndId"
+            resultType="com.pulseops.incident.domain.Incident">
+        SELECT id,
+               application_id,
+               job_id,
+               job_execution_id,
+               incident_type,
+               status,
+               title,
+               summary,
+               detected_at,
+               recovery_execution_id,
+               recovered_at,
+               close_note,
+               closed_at,
+               created_at,
+               updated_at
+        FROM po_incident
+        WHERE application_id = #{applicationId}
+          AND id = #{incidentId}
+    </select>
+
+    <update id="startProcessingIfAllowed">
+        UPDATE po_incident
+        SET status = 'PROCESSING',
+            updated_at = #{updatedAt}
+        WHERE application_id = #{applicationId}
+          AND id = #{incidentId}
+          AND status IN ('OPEN', 'ACKNOWLEDGED')
+    </update>
+
+    <update id="recoverIfProcessing">
+        UPDATE po_incident
+        SET status = 'RECOVERED',
+            recovery_execution_id = #{recoveryExecutionId},
+            recovered_at = #{recoveredAt},
+            updated_at = #{recoveredAt}
+        WHERE application_id = #{applicationId}
+          AND id = #{incidentId}
+          AND status = 'PROCESSING'
+    </update>
+
+    <update id="closeIfRecovered">
+        UPDATE po_incident
+        SET status = 'CLOSED',
+            close_note = #{closeNote},
+            closed_at = #{closedAt},
+            updated_at = #{closedAt}
+        WHERE application_id = #{applicationId}
+          AND id = #{incidentId}
+          AND status = 'RECOVERED'
+    </update>
+</mapper>

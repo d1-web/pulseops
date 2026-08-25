@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pulseops.job.mapper.MonitoredJobMapper">
+
+    <insert id="insert"
+            parameterType="com.pulseops.job.domain.MonitoredJob"
+            useGeneratedKeys="true"
+            keyProperty="id">
+        INSERT INTO po_monitored_job
+            (application_id, job_code, name, cron_expression,
+             max_duration_seconds, grace_seconds, min_expected_count, next_expected_at,
+             status, created_at, updated_at)
+        VALUES
+            (#{applicationId}, #{jobCode}, #{name}, #{cronExpression},
+             #{maxDurationSeconds}, #{graceSeconds}, #{minExpectedCount}, #{nextExpectedAt},
+             #{status}, #{createdAt}, #{updatedAt})
+    </insert>
+
+    <select id="countByApplicationIdAndJobCode" resultType="int">
+        SELECT COUNT(*)
+        FROM po_monitored_job
+        WHERE application_id = #{applicationId}
+          AND job_code = #{jobCode}
+    </select>
+
+    <select id="selectByApplicationIdAndJobCode"
+            resultType="com.pulseops.job.domain.MonitoredJob">
+        SELECT id,
+               application_id,
+               job_code,
+               name,
+               cron_expression,
+               max_duration_seconds,
+               grace_seconds,
+               min_expected_count,
+               next_expected_at,
+               status,
+               created_at,
+               updated_at
+        FROM po_monitored_job
+        WHERE application_id = #{applicationId}
+          AND job_code = #{jobCode}
+    </select>
+
+    <select id="selectByApplicationIdAndId"
+            resultType="com.pulseops.job.domain.MonitoredJob">
+        SELECT id,
+               application_id,
+               job_code,
+               name,
+               cron_expression,
+               max_duration_seconds,
+               grace_seconds,
+               min_expected_count,
+               next_expected_at,
+               status,
+               created_at,
+               updated_at
+        FROM po_monitored_job
+        WHERE application_id = #{applicationId}
+          AND id = #{jobId}
+    </select>
+
+    <select id="selectEnabledForMissedScan"
+            resultType="com.pulseops.job.domain.MonitoredJob">
+        SELECT id,
+               application_id,
+               job_code,
+               name,
+               cron_expression,
+               max_duration_seconds,
+               grace_seconds,
+               min_expected_count,
+               next_expected_at,
+               status,
+               created_at,
+               updated_at
+        FROM po_monitored_job
+        WHERE status = 'ENABLED'
+        ORDER BY id
+    </select>
+
+    <update id="initializeNextExpectedAtIfMissing">
+        UPDATE po_monitored_job
+        SET next_expected_at = #{nextExpectedAt},
+            updated_at = #{updatedAt}
+        WHERE id = #{jobId}
+          AND status = 'ENABLED'
+          AND next_expected_at IS NULL
+    </update>
+
+    <update id="advanceNextExpectedAt">
+        UPDATE po_monitored_job
+        SET next_expected_at = #{nextExpectedAt},
+            updated_at = #{updatedAt}
+        WHERE id = #{jobId}
+          AND status = 'ENABLED'
+          AND next_expected_at = #{expectedAt}
+    </update>
+</mapper>

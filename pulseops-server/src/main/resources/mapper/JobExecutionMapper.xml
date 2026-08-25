@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pulseops.execution.mapper.JobExecutionMapper">
+
+    <insert id="insert"
+            parameterType="com.pulseops.execution.domain.JobExecution"
+            useGeneratedKeys="true"
+            keyProperty="id">
+        INSERT INTO po_job_execution
+            (execution_id, application_id, job_id, status, scheduled_at, started_at,
+             finished_at, failure_message, actual_count, created_at, updated_at)
+        VALUES
+            (#{executionId}, #{applicationId}, #{jobId}, #{status}, #{scheduledAt}, #{startedAt},
+             #{finishedAt}, #{failureMessage}, #{actualCount}, #{createdAt}, #{updatedAt})
+    </insert>
+
+    <select id="selectByApplicationIdAndExecutionId"
+            resultType="com.pulseops.execution.domain.JobExecution">
+        SELECT id,
+               execution_id,
+               application_id,
+               job_id,
+               status,
+               scheduled_at,
+               started_at,
+               finished_at,
+               failure_message,
+               actual_count,
+               created_at,
+               updated_at
+        FROM po_job_execution
+        WHERE application_id = #{applicationId}
+          AND execution_id = #{executionId}
+    </select>
+
+    <update id="finishIfRunning">
+        UPDATE po_job_execution
+        SET status = #{status},
+            finished_at = #{finishedAt},
+            failure_message = #{failureMessage},
+            actual_count = #{actualCount},
+            updated_at = #{finishedAt}
+        WHERE application_id = #{applicationId}
+          AND execution_id = #{executionId}
+          AND status = 'RUNNING'
+    </update>
+
+    <update id="markTimedOutExecutions">
+        UPDATE po_job_execution execution
+        INNER JOIN po_monitored_job job ON job.id = execution.job_id
+        SET execution.status = 'TIMEOUT',
+            execution.finished_at = #{detectedAt},
+            execution.failure_message = CONCAT(
+                '任务执行超过最大允许时长：', job.max_duration_seconds, ' 秒'),
+            execution.updated_at = #{detectedAt}
+        WHERE execution.status = 'RUNNING'
+          AND DATE_ADD(
+                execution.started_at,
+                INTERVAL job.max_duration_seconds SECOND
+              ) &lt;= #{detectedAt}
+    </update>
+
+    <insert id="insertMissedExecutionIfNoStart">
+        INSERT IGNORE INTO po_job_execution
+            (execution_id, application_id, job_id, status, scheduled_at, started_at,
+             finished_at, failure_message, created_at, updated_at)
+        SELECT #{executionId},
+               #{applicationId},
+               #{jobId},
+               'MISSED',
+               #{scheduledAt},
+               NULL,
+               #{detectedAt},
+               #{failureMessage},
+               #{detectedAt},
+               #{detectedAt}
+        WHERE NOT EXISTS (
+            SELECT 1
+            FROM po_job_execution existing
+            WHERE existing.job_id = #{jobId}
+              AND existing.started_at &gt;= #{scheduledAt}
+              AND existing.started_at &lt; #{nextExpectedAt}
+              AND existing.started_at &lt;= #{deadlineAt}
+        )
+    </insert>
+
+    <select id="selectByApplicationIdAndJobId"
+            resultType="com.pulseops.execution.domain.JobExecution">
+        SELECT id,
+               execution_id,
+               application_id,
+               job_id,
+               status,
+               scheduled_at,
+               started_at,
+               finished_at,
+               failure_message,
+               actual_count,
+               created_at,
+               updated_at
+        FROM po_job_execution
+        WHERE application_id = #{applicationId}
+          AND job_id = #{jobId}
+        ORDER BY COALESCE(started_at, scheduled_at) DESC, id DESC
+    </select>
+</mapper>

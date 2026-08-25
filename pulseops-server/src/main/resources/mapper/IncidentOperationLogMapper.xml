@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pulseops.incident.mapper.IncidentOperationLogMapper">
+
+    <insert id="insert">
+        INSERT INTO po_incident_operation_log
+            (application_id, incident_id, operation_type, previous_status, new_status,
+             detail, operated_at)
+        VALUES
+            (#{applicationId}, #{incidentId}, #{action}, #{previousStatus}, #{newStatus},
+             #{detail}, #{operatedAt})
+    </insert>
+</mapper>
